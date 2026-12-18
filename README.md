@@ -19,7 +19,7 @@ votre ordinateur, aucune connexion Internet requise.
 ## 🚀 Lancement (Windows — sans rien installer)
 
 1. Téléchargez la **release** (`Voltfolio-vX.X.zip`) et décompressez-la
-   dans un dossier **définitif** (ex. `Documents\Voltfolio`) avec *Extérier tout…*
+   dans un dossier **définitif** (ex. `Documents\Voltfolio`) avec *Extraire tout…*
 2. Double-cliquez sur **`Voltfolio.exe`** ⚡
 3. C'est tout ! Votre navigateur s'ouvre tout seul sur **http://localhost:8765**.
 
@@ -60,7 +60,7 @@ Python 3 seul suffit : aucune dépendance externe, uniquement la bibliothèque s
 
 ## 🧪 Compte de démonstration
 
-La base `recharge.db` fournie dans ce dépôt **ne contient aucun données personnelle** :
+La base `recharge.db` fournie dans ce dépôt **ne contient aucune donnée personnelle** :
 elle ne comprend qu'un unique compte de test, prêt à explorer toute l'application
 (ajoutez vos propres sessions de recharge pour voir les graphiques se remplir).
 
