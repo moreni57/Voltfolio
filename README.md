@@ -36,7 +36,7 @@ votre ordinateur, aucune connexion Internet requise.
 >   `Voltfolio.exe` depuis ce dossier. Au démarrage, la console affiche le chemin
 >   exact de la base utilisée (`Base de donnees : …`) : elle doit se trouver à
 >   côté de l'exe.
-> - **Ne ré-décompassez pas le zip par-dessus un dossier existant** : le
+> - **Ne ré-décompressez pas le zip par-dessus un dossier existant** : le
 >   `recharge.db` du zip écraserait votre base avec vos données réelles.
 
 > ⚠️ **Avertissement SmartScreen** : Voltfolio n'est pas signé avec un certificat
