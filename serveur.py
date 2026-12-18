@@ -654,6 +654,7 @@ def main():
     serveur = ThreadingHTTPServer(("127.0.0.1", PORT), Gestionnaire)
     adresse = f"http://localhost:{PORT}"
     print(f"\nCarnet de recharge  →  {adresse}   (Ctrl+C pour arrêter)", flush=True)
+    print(f"Base de donnees : {DB_PATH}", flush=True)
     if MOT_DE_PASSE_INITIAL:
         print(f"Premier lancement - compte cree : {COMPTE_PAR_DEFAUT}", flush=True)
         print(f"Mot de passe : {MOT_DE_PASSE_INITIAL}  (a changer depuis la page, bouton 'Compte')\n", flush=True)

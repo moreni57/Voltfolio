@@ -18,13 +18,26 @@ votre ordinateur, aucune connexion Internet requise.
 
 ## 🚀 Lancement (Windows — sans rien installer)
 
-1. Téléchargez la **release** (`Voltfolio-vX.X.zip`) et décompressez-la.
+1. Téléchargez la **release** (`Voltfolio-vX.X.zip`) et décompressez-la
+   dans un dossier **définitif** (ex. `Documents\Voltfolio`) avec *Extérier tout…*
 2. Double-cliquez sur **`Voltfolio.exe`** ⚡
 3. C'est tout ! Votre navigateur s'ouvre tout seul sur **http://localhost:8765**.
 
 > 💡 L'exe embarque Python : **aucune installation** n'est nécessaire.
 > À la première fermeture, il vous suffit de **fermer la fenêtre noire** du serveur
 > (ou d'appuyer sur `Ctrl+C` dedans).
+
+> ⚠️ **À bien lire — évitez de « perdre » votre compte et vos données :**
+> - **Ne lancez jamais l'exe depuis l'aperçu de l'archive** (en double-cliquant
+>   dans le `.zip` sans le décompresser) : Windows l'exécute depuis un dossier
+>   temporaire qui est **effacé à chaque fermeture** → vos sessions et votre
+>   mot de passe seraient remis à zéro à chaque lancement.
+> - **Décompressez le zip dans un dossier fixe**, puis lancez toujours
+>   `Voltfolio.exe` depuis ce dossier. Au démarrage, la console affiche le chemin
+>   exact de la base utilisée (`Base de donnees : …`) : elle doit se trouver à
+>   côté de l'exe.
+> - **Ne ré-décompassez pas le zip par-dessus un dossier existant** : le
+>   `recharge.db` du zip écraserait votre base avec vos données réelles.
 
 > ⚠️ **Avertissement SmartScreen** : Voltfolio n'est pas signé avec un certificat
 > d'éditeur payant, donc Windows peut afficher *« Windows a protégé votre PC »* au
