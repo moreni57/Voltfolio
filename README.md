@@ -16,6 +16,27 @@ votre ordinateur, aucune connexion Internet requise.
   et filtres par **année** et par **mois**.
 - ⬇ **Export CSV** de l'historique complet.
 
+## 📸 Aperçu
+
+> Les captures ci-dessous proviennent du **compte de démonstration `test`** avec des
+> données **entièrement fictives** (bornes et villes d'exemple).
+
+### 🔐 Écran de connexion
+
+![Écran de connexion](docs/apercu/01-connexion.jpg)
+
+### 📊 Tableau de bord
+
+![Tableau de bord : statistiques, graphiques et historique](docs/apercu/02-tableau-de-bord.jpg)
+
+### 💶 Comparatif des prix
+
+![Comparatif des prix par borne et par ville](docs/apercu/03-comparatif.jpg)
+
+### 💰 Total des dépenses
+
+![Total des dépenses : synthèse annuelle et graphiques](docs/apercu/04-depenses.jpg)
+
 ## 🚀 Lancement (Windows — sans rien installer)
 
 1. Téléchargez la **release** (`Voltfolio-vX.X.zip`) et décompressez-la
@@ -106,6 +127,8 @@ L'exe se trouve alors dans `dist/Voltfolio.exe`.
 ```
 ├── serveur.py          # serveur HTTP + API (stdlib uniquement)
 ├── recharge.db         # base SQLite (compte de test uniquement)
+├── docs/
+│   └── apercu/         # captures d'écran (données fictives)
 └── public/
     ├── index.html      # interface
     ├── app.js          # logique front
