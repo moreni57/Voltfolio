@@ -1,0 +1,104 @@
+# ⚡ Voltfolio
+
+Application web **100 % hors ligne** pour suivre les sessions de recharge de votre
+voiture électrique. Serveur Python local + base **SQLite** : aucune donnée ne quitte
+votre ordinateur, aucune connexion Internet requise.
+
+## ✨ Fonctionnalités
+
+- 🔐 **Comptes multiples** : chaque utilisateur a son compte (nom + mot de passe,
+  hashés PBKDF2-SHA256) et ses données cloisonnées.
+- 📊 **Tableau de bord** : statistiques globales, graphiques mensuels,
+  historique des sessions.
+- 💶 **Comparatif des prix** : suivez les tarifs des bornes et comparez-les.
+- 💰 **Total des dépenses** : synthèse annuelle des dépenses avec graphiques
+  (courbes mensuelles, dépense cumulée, répartition par type, top bornes)
+  et filtres par **année** et par **mois**.
+- ⬇ **Export CSV** de l'historique complet.
+
+## 🚀 Lancement (Windows — sans rien installer)
+
+1. Téléchargez la **release** (`Voltfolio-vX.X.zip`) et décompressez-la.
+2. Double-cliquez sur **`Voltfolio.exe`** ⚡
+3. C'est tout ! Votre navigateur s'ouvre tout seul sur **http://localhost:8765**.
+
+> 💡 L'exe embarque Python : **aucune installation** n'est nécessaire.
+> À la première fermeture, il vous suffit de **fermer la fenêtre noire** du serveur
+> (ou d'appuyer sur `Ctrl+C` dedans).
+
+> ⚠️ **Avertissement SmartScreen** : Voltfolio n'est pas signé avec un certificat
+> d'éditeur payant, donc Windows peut afficher *« Windows a protégé votre PC »* au
+> premier lancement. Cliquez sur **« Informations complémentaires » → « Exécuter quand même »**.
+> C'est un faux positif classique des exe créés avec PyInstaller : le code source est
+> ici même, vérifiable ligne par ligne.
+
+La base `recharge.db` est lue/créée automatiquement **à côté de l'exe** :
+copiez-la avec vous pour conserver vos données, ou supprimez-la pour repartir de zéro.
+
+### Lancement manuel (avec Python installé)
+
+Si vous préférez le script (ou si vous êtes sur Linux/Mac) :
+
+```bash
+python serveur.py
+```
+
+Python 3 seul suffit : aucune dépendance externe, uniquement la bibliothèque standard.
+
+## 🧪 Compte de démonstration
+
+La base `recharge.db` fournie dans ce dépôt **ne contient aucun données personnelle** :
+elle ne comprend qu'un unique compte de test, prêt à explorer toute l'application
+(ajoutez vos propres sessions de recharge pour voir les graphiques se remplir).
+
+| Champ            | Valeur               |
+|------------------|----------------------|
+| Utilisateur      | `test`               |
+| Mot de passe     | `Test-2026-Borne42`  |
+
+> ⚠️ Si vous souhaitez repartir d'une base totalement vide, supprimez simplement
+> `recharge.db` puis relancez le serveur : elle sera recréée automatiquement.
+
+## 🔑 Changer le nom d'utilisateur et le mot de passe
+
+Le compte fourni (`test`) est fait pour être testé, puis remplacé par le vôtre :
+
+1. Connectez-vous avec le compte `test` (identifiants ci-dessus).
+2. Cliquez sur le **bouton de compte en haut à droite** (affiché `test ▾`).
+3. Choisissez **« 👤 Mon profil »** dans le menu déroulant.
+4. **Pour changer le nom d'utilisateur** : dans le bloc *« ✏️ Nom d'utilisateur »*,
+   saisissez le nouveau nom, confirmez avec le mot de passe actuel du compte
+   (`Test-2026-Borne42`), puis validez.
+5. **Pour changer le mot de passe** : dans le bloc *« 🔐 Mot de passe »*, saisissez
+   le mot de passe actuel, puis le nouveau (deux fois), et validez.
+6. Déconnectez-vous puis reconnectez-vous avec vos nouveaux identifiants.
+
+> 💡 Vos sessions de recharge restent rattachées à votre compte : changer le nom
+> ou le mot de passe ne supprime aucune donnée.
+>
+> 🔄 Autre méthode : supprimer `recharge.db` et relancer `serveur.py` crée une base
+> entièrement neuve, et le **tout premier compte créé devient votre compte**.
+
+## 🛠 Reconstruire l'exe (facultatif)
+
+```bash
+pip install pyinstaller
+pyinstaller --onefile --name Voltfolio --icon voltfolio.ico --add-data "public;public" serveur.py
+```
+
+L'exe se trouve alors dans `dist/Voltfolio.exe`.
+
+## 🗂 Structure
+
+```
+├── serveur.py          # serveur HTTP + API (stdlib uniquement)
+├── recharge.db         # base SQLite (compte de test uniquement)
+└── public/
+    ├── index.html      # interface
+    ├── app.js          # logique front
+    └── style.css       # thème sombre
+```
+
+## 📄 Licence
+
+Projet personnel — libre d'utilisation pour un usage privé.

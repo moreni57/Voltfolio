@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>⚡ Carnet de recharge</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>">
+</head>
+<body>
+
+<!-- ==================== ECRAN DE CONNEXION ==================== -->
+<div class="connexion-ecran" id="ecran-connexion" hidden>
+  <form class="connexion-carte" id="form-connexion" novalidate>
+    <div class="connexion-logo">⚡</div>
+    <h1>Carnet de recharge</h1>
+    <p class="connexion-sous-titre">Connecte-toi pour retrouver tes sessions de charge</p>
+
+    <label for="c-utilisateur">Nom d'utilisateur</label>
+    <input type="text" id="c-utilisateur" autocomplete="username" spellcheck="false" required>
+
+    <label for="c-motdepasse">Mot de passe</label>
+    <input type="password" id="c-motdepasse" autocomplete="current-password" required>
+
+    <label class="connexion-case"><input type="checkbox" id="c-rester" checked> Rester connecté sur cet ordinateur</label>
+
+    <p class="connexion-erreur" id="c-erreur" hidden></p>
+
+    <button type="submit" class="connexion-bouton" id="c-valider">Se connecter</button>
+    <p class="connexion-pied">Tout est stocké en local sur ton ordinateur.</p>
+  </form>
+</div></div>
+<script>
+  /* evite un eclat de l'application avant le chargement de app.js */
+  try {
+    var j = localStorage.getItem("carnet.recharge.jeton") || sessionStorage.getItem("carnet.recharge.jeton");
+    if (!j) document.body.classList.add("pas-connecte");
+  } catch (e) {}
+</script>
+
+
+<header class="topbar">
+  <div>
+    <h1>⚡ Carnet de recharge</h1>
+    <p id="modele-voiture" class="sous-titre">Ma voiture électrique</p>
+  </div>
+  <div class="topbar-actions">
+    <!-- menu du compte (en haut à droite) -->
+    <div class="menu-compte" id="menu-compte">
+      <button type="button" class="bouton-compte" id="bouton-compte"
+              aria-haspopup="true" aria-expanded="false" title="Mon compte">
+        <span class="bulle-compte" id="bulle-compte">·</span>
+        <span class="bouton-compte-nom" id="bouton-compte-nom">Mon compte</span>
+        <span class="chevron-compte">▾</span>
+      </button>
+      <div class="menu-compte-liste" id="menu-compte-liste" hidden>
+        <a class="menu-compte-item" href="#/profil">👤 Mon profil</a>
+        <div class="menu-compte-separ"></div>
+        <button type="button" class="menu-compte-item menu-compte-sortie" id="bouton-menu-deconnexion">
+          🚪 Se déconnecter
+        </button>
+      </div>
+    </div>
+
+    <a class="btn btn-second" href="/api/export.csv" download>⬇ Export CSV</a>
+  </div>
+</header>
+
+<!-- ============ Navigation entre les pages ============ -->
+<nav class="onglets" id="onglets">
+  <a class="onglet actif" href="#/" data-vue="principal">📊 Tableau de bord</a>
+  <a class="onglet" href="#/comparatif" data-vue="comparatif">
+    💶 Comparatif des prix <span class="compteur-onglet" id="compteur-stations">0</span>
+  </a>
+  <a class="onglet" href="#/depenses" data-vue="depenses">💰 Total des dépenses</a>
+</nav>
+
+<main>
+
+<div class="vue" id="vue-principal">
+
+  <!-- ============ Indicateurs ============ -->
+  <section class="kpis" id="kpis">
+    <div class="kpi"><span class="kpi-valeur" id="kpi-kwh">–</span><span class="kpi-label">kWh chargés</span></div>
+    <div class="kpi"><span class="kpi-valeur" id="kpi-cout">–</span><span class="kpi-label">coût total</span></div>
+    <div class="kpi"><span class="kpi-valeur" id="kpi-moyen">–</span><span class="kpi-label">moyenne <span id="kpi-devise">€</span>/kWh</span></div>
+    <div class="kpi"><span class="kpi-valeur" id="kpi-sessions">–</span><span class="kpi-label">sessions</span></div>
+    <div class="kpi"><span class="kpi-valeur" id="kpi-distance">–</span><span class="kpi-label">distance estimée</span></div>
+  </section>
+
+  <!-- ============ Graphiques ============ -->
+  <section class="grille-graphiques">
+    <div class="carte">
+      <h2>Énergie chargée par mois <span class="carte-sous" id="periode-mois"></span></h2>
+      <canvas id="graphe-mois" height="220"></canvas>
+      <p class="vide-message" id="vide-mois">Pas encore de données</p>
+    </div>
+    <div class="carte">
+      <h2>Répartition par type de recharge</h2>
+      <canvas id="graphe-types" height="220"></canvas>
+      <p class="vide-message" id="vide-types">Pas encore de données</p>
+    </div>
+    <div class="carte">
+      <h2>Total dépensé par mois <span class="carte-sous" id="periode-mois-cout"></span></h2>
+      <canvas id="graphe-mois-cout" height="220"></canvas>
+      <p class="vide-message" id="vide-mois-cout">Pas encore de données</p>
+    </div>
+  </section>
+
+  <div class="disposition-principale">
+
+    <!-- ============ Formulaire ============ -->
+    <section class="carte" id="carte-formulaire">
+      <h2 id="titre-formulaire">➕ Nouvelle session</h2>
+      <form id="form-session" autocomplete="off">
+        <input type="hidden" id="f-id">
+
+        <div class="ligne-champ">
+          <div class="champ champ-large">
+            <label for="f-date">Date *</label>
+            <input type="date" id="f-date" required>
+          </div>
+        </div>
+
+        <div class="ligne-champ">
+          <div class="champ champ-large">
+            <label for="f-type">Type de recharge</label>
+            <select id="f-type">
+              <option value="domicile">🏠 Domicile (wallbox)</option>
+              <option value="public_ac">🔌 Borne publique AC</option>
+              <option value="rapide">⚡ Rapide (DC)</option>
+              <option value="ultrarapide">🚀 Ultra-rapide (DC)</option>
+            </select>
+          </div>
+          <div class="champ">
+            <label for="f-borne">Borne / station</label>
+            <input type="text" id="f-borne" list="liste-borne" placeholder="Ex. Electra, IZEVIA…" maxlength="80" autocomplete="off">
+            <datalist id="liste-borne"></datalist>
+          </div>
+          <div class="champ">
+            <label for="f-ville">Ville</label>
+            <input type="text" id="f-ville" list="liste-ville" placeholder="Ex. Freyming-Merlebach…" maxlength="80" autocomplete="off">
+            <datalist id="liste-ville"></datalist>
+          </div>
+        </div>
+
+        <div class="ligne-champ">
+          <div class="champ champ-large">
+            <label for="f-energie">Énergie rechargée (kWh)</label>
+            <input type="number" id="f-energie" min="0" step="0.01" placeholder="auto">
+            <small class="aide" id="aide-energie">calculée automatiquement depuis les % de batterie si laissée vide</small>
+          </div>
+        </div>
+
+        <div class="ligne-champ">
+          <div class="champ">
+            <label for="f-soc-depart">Batterie au départ (%)</label>
+            <input type="number" id="f-soc-depart" min="0" max="100" step="1" placeholder="20">
+          </div>
+          <div class="champ">
+            <label for="f-soc-arrivee">Batterie à l'arrivée (%)</label>
+            <input type="number" id="f-soc-arrivee" min="0" max="100" step="1" placeholder="80">
+          </div>
+        </div>
+
+        <div class="ligne-champ">
+          <div class="champ champ-large">
+            <label for="f-cout">Coût</label>
+            <input type="number" id="f-cout" min="0" step="0.01" placeholder="0.00">
+          </div>
+        </div>
+
+        <div class="actions-formulaire">
+          <button type="submit" class="btn btn-principal" id="btn-enregistrer">Enregistrer</button>
+          <button type="button" class="btn btn-second" id="btn-annuler" hidden>Annuler</button>
+        </div>
+      </form>
+
+      <!-- ============ Réglages de la voiture ============ -->
+      <details class="reglages">
+        <summary>🚗 Réglages de la voiture</summary>
+        <form id="form-reglages">
+          <div class="champ">
+            <label for="r-modele">Modèle / nom</label>
+            <input type="text" id="r-modele" maxlength="60">
+          </div>
+          <div class="ligne-champ">
+            <div class="champ">
+              <label for="r-capacite">Capacité batterie (kWh)</label>
+              <input type="number" id="r-capacite" min="1" max="200" step="0.1">
+            </div>
+            <div class="champ">
+              <label for="r-conso">Conso (Wh/km)</label>
+              <input type="number" id="r-conso" min="50" max="1000" step="1">
+            </div>
+          </div>
+          <div class="ligne-champ">
+            <div class="champ">
+              <label for="r-devise">Devise</label>
+              <input type="text" id="r-devise" maxlength="5" placeholder="€">
+            </div>
+          </div>
+          <button type="submit" class="btn btn-second">💾 Enregistrer les réglages</button>
+        </form>
+      </details>
+    </section>
+
+    <!-- ============ Historique ============ -->
+    <section class="carte carte-historique">
+      <div class="entete-historique">
+        <h2>📋 Historique</h2>
+        <div class="filtres">
+          <select id="filtre-type">
+            <option value="">Tous les types</option>
+            <option value="domicile">Domicile</option>
+            <option value="public_ac">Borne publique AC</option>
+            <option value="rapide">Rapide (DC)</option>
+            <option value="ultrarapide">Ultra-rapide</option>
+          </select>
+          <select id="filtre-periode">
+            <option value="">Tout</option>
+            <option value="30j">30 derniers jours</option>
+            <option value="mois">Ce mois</option>
+            <option value="annee">Cette année</option>
+            <!-- les mois présents dans l'historique sont ajoutés ici automatiquement -->
+          </select>
+          <input type="search" id="filtre-texte" placeholder="🔍 Rechercher (borne, ville…)…">
+        </div>
+      </div>
+      <div class="tableau-conteneur">
+        <table id="tableau">
+          <thead>
+            <tr>
+              <th>Date</th><th>Type</th><th>Borne</th><th>Ville</th>
+              <th class="num">SoC</th><th class="num">kWh</th><th class="num">Coût</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="corps-tableau"></tbody>
+        </table>
+        <p class="vide-message" id="vide-tableau">Aucune session — ajoutez la première ! ⚡</p>
+      </div>
+    </section>
+
+  </div>
+
+</div><!-- /#vue-principal -->
+
+<!-- ============ PAGE : Mon profil / compte ============ -->
+<div class="vue" id="vue-profil" hidden>
+
+  <section class="carte carte-profil">
+    <h2>👤 Mon profil</h2>
+    <p class="compte-aide">Connecté en tant que <strong id="profil-nom-affiche">–</strong>. Ton compte
+    et tes sessions de recharge restent stockés en local sur cet ordinateur.</p>
+
+    <form id="form-nom" class="profil-bloc" novalidate>
+      <h3>✏️ Nom d'utilisateur</h3>
+      <div class="champ champ-large">
+        <label for="p-nom">Nouveau nom d'utilisateur</label>
+        <input type="text" id="p-nom" maxlength="30" autocomplete="username" placeholder="utilisateur">
+      </div>
+      <div class="champ champ-large">
+        <label for="p-mdp">Mot de passe actuel (pour confirmer)</label>
+        <input type="password" id="p-mdp" autocomplete="current-password">
+      </div>
+      <p class="compte-mini">2 à 30 caractères : lettres, chiffres, espace, . _ -.<br>
+      Après le changement, il faudra se reconnecter avec le nouveau nom.</p>
+      <p class="compte-info" id="nom-info" hidden></p>
+      <button type="submit" class="btn">💾 Changer mon nom d'utilisateur</button>
+    </form>
+
+    <form id="form-mdp-profil" class="profil-bloc" novalidate>
+      <h3>🔐 Mot de passe</h3>
+      <div class="champ champ-large">
+        <label for="mdp-actuel">Mot de passe actuel</label>
+        <input type="password" id="mdp-actuel" autocomplete="current-password">
+      </div>
+      <div class="compte-double">
+        <div class="champ champ-large">
+          <label for="mdp-nouveau">Nouveau mot de passe</label>
+          <input type="password" id="mdp-nouveau" autocomplete="new-password" minlength="6">
+        </div>
+        <div class="champ champ-large">
+          <label for="mdp-verif">Confirmation</label>
+          <input type="password" id="mdp-verif" autocomplete="new-password" minlength="6">
+        </div>
+      </div>
+      <p class="compte-mini">6 caractères minimum. Les autres appareils ouverts seront déconnectés.</p>
+      <p class="compte-info" id="mdp-info" hidden></p>
+      <button type="submit" class="btn">🔑 Changer le mot de passe</button>
+    </form>
+
+    <div class="profil-bloc profil-bloc-bas">
+      <h3>🚪 Session</h3>
+      <p class="compte-mini">Te déconnecter de cet appareil (le jeton enregistré sera effacé).
+      Pour tout fermer partout, change ton mot de passe.</p>
+      <button type="button" class="btn btn-discret" id="bouton-profil-deconnexion">Se déconnecter</button>
+    </div>
+  </section>
+
+</div><!-- /#vue-profil -->
+
+<!-- ============ PAGE : Comparatif des prix ============ -->
+<div class="vue" id="vue-comparatif" hidden>
+
+  <section class="carte">
+    <div class="entete-historique">
+      <h2>💶 Comparatif des prix <span class="carte-sous" id="periode-stations"></span></h2>
+      <div class="filtres">
+        <input type="search" id="filtre-station-texte" placeholder="Rechercher borne ou ville…">
+        <select id="tri-stations" title="Trier">
+          <option value="kwh">Volume (kWh) ↓</option>
+          <option value="prix_asc">Prix le moins cher</option>
+          <option value="prix_desc">Prix le plus cher</option>
+          <option value="sessions">Nb de sessions</option>
+          <option value="cout">Dépensé (total)</option>
+          <option value="nom">Nom (A → Z)</option>
+        </select>
+        <select id="groupe-stations" title="Regrouper par">
+          <option value="lesdeux">Borne + ville</option>
+          <option value="borne">Borne seule</option>
+        </select>
+        <button class="btn btn-second" id="btn-export-stations" type="button">⬇️ CSV</button>
+      </div>
+    </div>
+
+    <div class="comparatif-outils">
+      <label class="case-a-cocher">
+        <input type="checkbox" id="masquer-zero" checked> Masquer les prix à 0&nbsp;€
+      </label>
+      <label class="case-a-cocher">
+        <input type="checkbox" id="barres-prix" checked> Barres de prix
+      </label>
+    </div>
+
+    <div class="mini-kpis" id="mini-kpis-stations">
+      <div class="mini-kpi"><span class="mini-kpi-valeur" id="cmp-volume">–</span><span class="mini-kpi-label">kWh sur ces bornes</span></div>
+      <div class="mini-kpi"><span class="mini-kpi-valeur" id="cmp-meilleur">–</span><span class="mini-kpi-label">meilleur prix</span></div>
+      <div class="mini-kpi"><span class="mini-kpi-valeur" id="cmp-pire">–</span><span class="mini-kpi-label">prix le plus cher</span></div>
+      <div class="mini-kpi"><span class="mini-kpi-valeur" id="cmp-moyen">–</span><span class="mini-kpi-label">prix moyen pondéré</span></div>
+      <div class="mini-kpi"><span class="mini-kpi-valeur" id="cmp-economie">–</span><span class="mini-kpi-label">surcoût évité possible</span></div>
+    </div>
+
+    <div class="tableau-conteneur">
+      <table class="tableau" id="table-stations">
+        <thead>
+          <tr>
+            <th class="num rang">#</th>
+            <th>Borne</th>
+            <th>Ville</th>
+            <th class="num">Sessions</th>
+            <th class="num">kWh</th>
+            <th class="num">Coût</th>
+            <th class="col-prix">Prix moyen</th>
+          </tr>
+        </thead>
+        <tbody id="corps-stations"></tbody>
+      </table>
+    </div>
+    <p class="vide-message" id="vide-stations">Pas encore de données</p>
+  </section>
+
+  <section class="carte">
+    <h2>🏆 Classement</h2>
+    <div class="podium" id="podium-stations"></div>
+    <p class="aide">Chaque barre est un €/kWh relatif au prix le plus élevé du classement.</p>
+  </section>
+
+</div><!-- /#vue-comparatif -->
+
+<!-- ============ PAGE : Total des dépenses ============ -->
+<div class="vue" id="vue-depenses" hidden>
+
+  <!-- ============ Filtres + indicateurs ============ -->
+  <section class="carte carte-depenses-entete">
+    <div class="entete-historique">
+      <h2>💰 Total des dépenses <span class="carte-sous" id="depenses-sous-titre"></span></h2>
+      <div class="filtres">
+        <select id="filtre-depense-annee" title="Année"></select>
+        <select id="filtre-depense-mois" title="Mois">
+          <option value="">Toute l'année</option>
+        </select>
+      </div>
+    </div>
+    <section class="kpis">
+      <div class="kpi"><span class="kpi-valeur" id="dep-kpi-cout">–</span><span class="kpi-label">total dépensé</span></div>
+      <div class="kpi"><span class="kpi-valeur" id="dep-kpi-kwh">–</span><span class="kpi-label">kWh chargés</span></div>
+      <div class="kpi"><span class="kpi-valeur" id="dep-kpi-moyen">–</span><span class="kpi-label">moyenne €/kWh</span></div>
+      <div class="kpi"><span class="kpi-valeur" id="dep-kpi-sessions">–</span><span class="kpi-label">sessions</span></div>
+      <div class="kpi"><span class="kpi-valeur" id="dep-kpi-plus-cher">–</span><span class="kpi-label" id="dep-kpi-plus-cher-label">mois le plus dépensé</span></div>
+    </section>
+  </section>
+
+  <!-- ============ Graphiques ============ -->
+  <section class="grille-graphiques">
+    <div class="carte">
+      <h2>Dépenses par mois <span class="carte-sous" id="dep-periode-mois"></span></h2>
+      <canvas id="dep-graphe-mois" height="220"></canvas>
+      <p class="vide-message" id="dep-vide-mois">Pas encore de données</p>
+    </div>
+    <div class="carte">
+      <h2>Dépense cumulée sur l'année <span class="carte-sous" id="dep-periode-cumul"></span></h2>
+      <canvas id="dep-graphe-cumul" height="220"></canvas>
+      <p class="vide-message" id="dep-vide-cumul">Pas encore de données</p>
+    </div>
+    <div class="carte">
+      <h2>Répartition des dépenses par type <span class="carte-sous" id="dep-periode-types"></span></h2>
+      <canvas id="dep-graphe-types" height="220"></canvas>
+      <p class="vide-message" id="dep-vide-types">Pas encore de données</p>
+    </div>
+    <div class="carte">
+      <h2>Top 10 bornes / villes par dépense <span class="carte-sous" id="dep-periode-stations"></span></h2>
+      <canvas id="dep-graphe-stations" height="220"></canvas>
+      <p class="vide-message" id="dep-vide-stations">Pas encore de données</p>
+    </div>
+  </section>
+
+</div><!-- /#vue-depenses -->
+</main>
+
+<footer class="pied-page">
+  Données stockées localement dans <code>recharge.db</code> (SQLite) — aucune connexion Internet requise.
+</footer>
+
+<div id="toast" class="toast" hidden></div>
+
+<script src="app.js"></script>
+</body>
+</html>

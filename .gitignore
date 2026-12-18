@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+serveur.log
+*.log
+
+# Build PyInstaller (l'exe est publié en release, pas dans le dépôt)
+dist/
+build/
+*.spec
