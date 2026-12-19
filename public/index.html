@@ -29,7 +29,7 @@
     <button type="submit" class="connexion-bouton" id="c-valider">Se connecter</button>
     <p class="connexion-pied">Tout est stocké en local sur ton ordinateur.</p>
   </form>
-</div></div>
+</div>
 <script>
   /* evite un eclat de l'application avant le chargement de app.js */
   try {
@@ -38,6 +38,26 @@
   } catch (e) {}
 </script>
 
+
+<div class="app-shell">
+
+<aside class="barre-laterale">
+  <div class="marque">
+    <span class="marque-logo">⚡</span>
+    <span class="marque-textes">
+      <span class="marque-nom">Carnet de recharge</span>
+      <span class="marque-bas">Vos recharges, vos économies</span>
+    </span>
+  </div>
+  <nav class="nav-laterale" id="onglets" aria-label="Navigation principale">
+    <a class="onglet actif" href="#/" data-vue="principal"><span class="onglet-icone">📊</span><span class="onglet-texte">Vue d'ensemble</span></a>
+    <a class="onglet" href="#/comparatif" data-vue="comparatif"><span class="onglet-icone">💶</span><span class="onglet-texte">Comparatif des prix</span> <span class="compteur-onglet" id="compteur-stations">0</span></a>
+    <a class="onglet" href="#/thermique" data-vue="thermique"><span class="onglet-icone">⛽</span><span class="onglet-texte">Électrique vs Thermique</span></a>
+    <a class="onglet" href="#/depenses" data-vue="depenses"><span class="onglet-icone">💰</span><span class="onglet-texte">Total des dépenses</span></a>
+  </nav>
+</aside>
+
+<div class="zone-principale">
 
 <header class="topbar">
   <div>
@@ -66,14 +86,6 @@
   </div>
 </header>
 
-<!-- ============ Navigation entre les pages ============ -->
-<nav class="onglets" id="onglets">
-  <a class="onglet actif" href="#/" data-vue="principal">📊 Tableau de bord</a>
-  <a class="onglet" href="#/comparatif" data-vue="comparatif">
-    💶 Comparatif des prix <span class="compteur-onglet" id="compteur-stations">0</span>
-  </a>
-  <a class="onglet" href="#/depenses" data-vue="depenses">💰 Total des dépenses</a>
-</nav>
 
 <main>
 
@@ -134,12 +146,12 @@
           </div>
           <div class="champ">
             <label for="f-borne">Borne / station</label>
-            <input type="text" id="f-borne" list="liste-borne" placeholder="Ex. Electra" maxlength="80" autocomplete="off">
+            <input type="text" id="f-borne" list="liste-borne" placeholder="Ex. Electra, IZEVIA…" maxlength="80" autocomplete="off">
             <datalist id="liste-borne"></datalist>
           </div>
           <div class="champ">
             <label for="f-ville">Ville</label>
-            <input type="text" id="f-ville" list="liste-ville" placeholder="Ex. Metz" maxlength="80" autocomplete="off">
+            <input type="text" id="f-ville" list="liste-ville" placeholder="Ex. Metz, Strasbourg…" maxlength="80" autocomplete="off">
             <datalist id="liste-ville"></datalist>
           </div>
         </div>
@@ -164,9 +176,14 @@
         </div>
 
         <div class="ligne-champ">
-          <div class="champ champ-large">
+          <div class="champ">
             <label for="f-cout">Coût</label>
             <input type="number" id="f-cout" min="0" step="0.01" placeholder="0.00">
+          </div>
+          <div class="champ">
+            <label for="f-km">Kilométrage au compteur (km)</label>
+            <input type="number" id="f-km" min="0" step="1" placeholder="ex. 6730">
+            <small class="aide">la valeur réelle du compteur à cette recharge</small>
           </div>
         </div>
 
@@ -233,6 +250,7 @@
             <tr>
               <th>Date</th><th>Type</th><th>Borne</th><th>Ville</th>
               <th class="num">SoC</th><th class="num">kWh</th><th class="num">Coût</th>
+              <th class="num">Compteur</th>
               <th></th>
             </tr>
           </thead>
@@ -249,6 +267,12 @@
 <!-- ============ PAGE : Mon profil / compte ============ -->
 <div class="vue" id="vue-profil" hidden>
 
+  <section class="carte hero">
+    <p class="hero-eyebrow">Mon profil</p>
+    <h2 class="hero-titre">Votre voiture, vos réglages.</h2>
+    <p class="hero-texte">Modèle, consommation et devise : tout est enregistré en local, sans compte ni serveur.</p>
+  </section>
+
   <section class="carte carte-profil">
     <h2>👤 Mon profil</h2>
     <p class="compte-aide">Connecté en tant que <strong id="profil-nom-affiche">–</strong>. Ton compte
@@ -258,7 +282,7 @@
       <h3>✏️ Nom d'utilisateur</h3>
       <div class="champ champ-large">
         <label for="p-nom">Nouveau nom d'utilisateur</label>
-        <input type="text" id="p-nom" maxlength="30" autocomplete="username" placeholder="utilisateur">
+        <input type="text" id="p-nom" maxlength="30" autocomplete="username" placeholder="moreni">
       </div>
       <div class="champ champ-large">
         <label for="p-mdp">Mot de passe actuel (pour confirmer)</label>
@@ -303,6 +327,12 @@
 
 <!-- ============ PAGE : Comparatif des prix ============ -->
 <div class="vue" id="vue-comparatif" hidden>
+
+  <section class="carte hero">
+    <p class="hero-eyebrow">Comparatif</p>
+    <h2 class="hero-titre">Le bon prix, sans y penser.</h2>
+    <p class="hero-texte">Comparez les tarifs des bornes autour de vous et repérez d'un coup d'œil où charger sans surpayer.</p>
+  </section>
 
   <section class="carte">
     <div class="entete-historique">
@@ -370,7 +400,55 @@
 </div><!-- /#vue-comparatif -->
 
 <!-- ============ PAGE : Total des dépenses ============ -->
+<div class="vue" id="vue-thermique" hidden>
+
+  <section class="carte">
+    <h2>⚡ Mon coût réel à l'électricité</h2>
+    <p class="aide">Calculé depuis tes sessions de recharge enregistrées dans l'application.</p>
+    <div id="resume-electrique"></div>
+  </section>
+
+  <section class="carte">
+    <h2>🏁 Comparaison sur ta consommation réelle</h2>
+    <p class="aide">La comparaison est faite sur la distance réellement parcourue avec l'énergie de tes sessions de recharge.</p>
+    <div id="resultat-comparatif"></div>
+  </section>
+
+  <section class="carte">
+    <div class="entete-historique">
+      <h2>⛽ Prix moyens <span class="carte-sous" id="maj-carburants"></span></h2>
+      <button class="btn" id="btn-rafraichir-carburants" type="button" title="Recharger les prix depuis l'API officielle">🔄 Rafraîchir</button>
+    </div>
+    <p class="aide" id="etat-carburants">Chargement des prix…</p>
+    <div class="grille-carburants" id="grille-carburants"></div>
+  </section>
+
+  <details class="carte reglages-thermique-details">
+    <summary>🚗 Ma voiture thermique — réglages</summary>
+    <div class="grille-reglages-thermique">
+      <label class="champ-ligne">Carburant
+        <select id="carburant-choisi">
+          <option value="e10">E10 — le plus courant</option>
+          <option value="sp95">SP95</option>
+          <option value="sp98">SP98</option>
+          <option value="gazole">Gazole</option>
+        </select>
+      </label>
+      <label class="champ-ligne">Consommation (L/100 km)
+        <input type="number" id="conso-thermique" min="1" max="30" step="0.1" value="6.5">
+      </label>
+    </div>
+  </details>
+
+</div>
+
 <div class="vue" id="vue-depenses" hidden>
+
+  <section class="carte hero">
+    <p class="hero-eyebrow">Total des dépenses</p>
+    <h2 class="hero-titre">Où part vraiment votre budget.</h2>
+    <p class="hero-texte">Dépenses mensuelles, cumulées et réparties par type de recharge, en un coup d'œil.</p>
+  </section>
 
   <!-- ============ Filtres + indicateurs ============ -->
   <section class="carte carte-depenses-entete">
@@ -419,8 +497,12 @@
 </div><!-- /#vue-depenses -->
 </main>
 
+</div><!-- /zone-principale -->
+</div><!-- /app-shell -->
+
 <footer class="pied-page">
-  Données stockées localement dans <code>recharge.db</code> (SQLite) — aucune connexion Internet requise.
+  <p>Données stockées localement dans <code>recharge.db</code> (SQLite) — aucune connexion Internet requise.</p>
+  <p class="pied-page-signature">© 2026 Moreni — Voltfolio. Tous droits réservés.</p>
 </footer>
 
 <div id="toast" class="toast" hidden></div>

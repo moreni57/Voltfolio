@@ -142,7 +142,7 @@ function rendreGrapheMois(sessions) {
   $("#vide-mois").style.display = total > 0 ? "none" : "block";
   if (total <= 0) return;
 
-  const padBas = 34, padHaut = 18, padGauche = 8;
+  const padBas = 48, padHaut = 18, padGauche = 8;
   const maxValeur = Math.max(...Object.values(parMois));
   const n = clefs.length;
   const zoneGauche = padGauche, zoneLargeur = largeur - padGauche * 2;
@@ -177,7 +177,9 @@ function rendreGrapheMois(sessions) {
     if (v > 0) { ctx.fillStyle = "#e2e8f0"; ctx.fillText(fmt(v, 0), x, y - 5); }
     ctx.fillStyle = "#94a3b8";
     ctx.save();
-    ctx.translate(x, hauteur - padBas + 12);
+    ctx.translate(x + 4, hauteur - padBas + 14);
+    ctx.rotate(-Math.PI / 4);
+    ctx.textAlign = "right";
     ctx.fillText(c.label.split(" ")[0], 0, 0);
     ctx.restore();
   });
@@ -208,7 +210,7 @@ function rendreGrapheMoisCout(sessions) {
   $("#vide-mois-cout").style.display = total > 0 ? "none" : "block";
   if (total <= 0) return;
 
-  const padBas = 34, padHaut = 22, padGauche = 8;
+  const padBas = 48, padHaut = 22, padGauche = 8;
   const valeurs = clefs.map(c => parMois[c.cle]);
   const maxValeur = Math.max(...valeurs);
   const decimales = maxValeur >= 10 ? 0 : maxValeur >= 1 ? 1 : 2;
@@ -286,14 +288,16 @@ function rendreGrapheMoisCout(sessions) {
     }
   });
 
-  // étiquettes des mois (un libellé sur deux si les cartes sont étroites)
+  // étiquettes des mois inclinées à -45° : plus de chevauchement, chaque mois aligné sur sa colonne
   ctx.fillStyle = "#94a3b8";
-  ctx.textAlign = "center";
-  const sauteUn = pasX < 38;
   clefs.forEach((c, i) => {
-    if (sauteUn && i % 2 === 1) return;
-    const x = Math.min(Math.max(xDe(i), zoneGauche + 14), largeur - padGauche - 14);
-    ctx.fillText(c.label, x, base + 16);
+    const x = Math.min(Math.max(xDe(i), zoneGauche + 6), largeur - padGauche - 6);
+    ctx.save();
+    ctx.translate(x + 4, base + 14);
+    ctx.rotate(-Math.PI / 4);
+    ctx.textAlign = "right";
+    ctx.fillText(c.label, 0, 0);
+    ctx.restore();
   });
 }
 
@@ -564,7 +568,7 @@ function exporterComparatifCSV() {
 /* ============================================================
    NAVIGATION ENTRE LES PAGES (tableau de bord / comparatif)
    ============================================================ */
-const VUES = ["principal", "comparatif", "depenses", "profil"];
+const VUES = ["principal", "comparatif", "thermique", "depenses", "profil"];
 
 function vueDemandee() {
   const h = (location.hash || "").replace(/^#\/?/, "").split(/[?]/)[0];
@@ -578,10 +582,12 @@ function afficherVue(nom) {
   }
   document.querySelectorAll(".onglet").forEach(a => a.classList.toggle("actif", a.dataset.vue === nom));
   const titre = nom === "comparatif" ? "💶 Comparatif des prix"
+    : nom === "thermique" ? "⛽ Électrique vs Thermique"
     : nom === "depenses" ? "💰 Total des dépenses"
     : nom === "profil" ? "👤 Mon profil" : "🔋 Carnet de recharge";
   document.title = `${titre} — Carnet de recharge`;
   if (nom === "comparatif") rendreComparatif();
+  if (nom === "thermique") rendreThermique();
   if (nom === "depenses") rendreDepenses();
   if (nom === "profil") preparerProfil();
   if (nom === "profil") fermerMenuCompte();
@@ -691,6 +697,8 @@ function rendreTableau(sessions) {
       ? `${s.soc_depart}→${s.soc_arrivee} %` : "–";
     const cppkwh = nombre(s.energie_kwh) > 0 && nombre(s.cout) > 0
       ? `${fmt(nombre(s.cout) / nombre(s.energie_kwh), 2)} ${devise}/kWh` : "–";
+    const compteur = (s) => (s.km != null && s.km !== "" && nombre(s.km) > 0)
+      ? `${nombre(s.km).toLocaleString("fr-FR")} km` : "–";
 
     tr.innerHTML = `
       <td>${fmtJour(s.date)}</td>
@@ -700,6 +708,7 @@ function rendreTableau(sessions) {
       <td class="num">${soc}</td>
       <td class="num"><strong>${fmt(nombre(s.energie_kwh), 2)}</strong></td>
       <td class="num" title="${cppkwh}">${fmt(nombre(s.cout), 2)} ${devise}</td>
+      <td class="num">${compteur(s)}</td>
       <td class="num">
         <button class="btn-icone" title="Modifier" data-action="modifier" data-id="${s.id}">✏️</button>
         <button class="btn-icone" title="Supprimer" data-action="supprimer" data-id="${s.id}">🗑️</button>
@@ -725,6 +734,7 @@ function remplirFormulaire(s) {
   $("#f-soc-arrivee").value = s?.soc_arrivee ?? "";
   $("#f-energie").value = s?.energie_kwh ?? "";
   $("#f-cout").value = s?.cout ?? "";
+  $("#f-km").value = s?.km ?? "";
 
   $("#titre-formulaire").textContent = s ? "✏️ Modifier la session" : "➕ Nouvelle session";
   $("#btn-enregistrer").textContent = s ? "💾 Enregistrer les modifications" : "Enregistrer";
@@ -776,6 +786,7 @@ $("#form-session").addEventListener("submit", async (e) => {
     soc_arrivee: $("#f-soc-arrivee").value || null,
     energie_kwh: $("#f-energie").value || null,
     cout: $("#f-cout").value || null,
+    km: $("#f-km").value || null,
   };
   try {
     if (id) {
@@ -906,23 +917,14 @@ if (corpsTableau) {
   });
 }
 
-/* 3. Bandeau « en cours de modification » + repère visuel sur la ligne.  */
-(function bandeauEdition() {
-  const carte = document.querySelector("#f-id")?.closest("form")?.parentElement;
-  const form = document.getElementById("form-session") || document.querySelector("form");
-  if (!carte || !form) return;
-  const bandeau = document.createElement("div");
-  bandeau.id = "bandeau-edition";
-  bandeau.innerHTML = '✏️ <strong>Modification</strong> d\'une session existante';
-  form.insertBefore(bandeau, form.firstChild);
-
+/* 3. Repère visuel sur la ligne en cours de modification. */
+(function ligneEnEdition() {
   let dernier = null;
   function synchroniser() {
     const champ = document.getElementById("f-id");
     const id = champ ? champ.value : "";
     if (id === dernier) return;
     dernier = id;
-    bandeau.classList.toggle("actif", id !== "");
     document.querySelectorAll("#corps-tableau tr.en-cours-dedition")
       .forEach((t) => t.classList.remove("en-cours-dedition"));
     if (id) {
@@ -935,6 +937,208 @@ if (corpsTableau) {
 })();
 
 /* vue affichee par defaut, puis initialisee au chargement */
+/* ---------- ⛽ électrique vs thermique ---------- */
+const CARBURANTS = {
+  e10:    { nom: "E10",    icone: "🟢" },
+  sp95:   { nom: "SP95",   icone: "🟡" },
+  sp98:   { nom: "SP98",   icone: "🟠" },
+  gazole: { nom: "Gazole", icone: "🔵" },
+};
+let prixCarburants = null;
+let prixCarburantsEnCours = false;
+
+function reglageThermique(id, valeurParDefaut) {
+  const el = document.getElementById(id);
+  if (!el) return valeurParDefaut;
+  const saved = localStorage.getItem("thermique_" + id);
+  if (saved !== null && saved !== "") el.value = saved;
+  else el.value = valeurParDefaut;
+  return el.value;
+}
+
+function memoriserReglageThermique(id) {
+  const el = document.getElementById(id);
+  if (el) localStorage.setItem("thermique_" + id, el.value);
+}
+
+function coutElectriqueReel() {
+  const sessions = (donnees && donnees.sessions) || [];
+  let kwh = 0, cout = 0;
+  for (const s of sessions) {
+    kwh += nombre(s.energie_kwh);
+    cout += nombre(s.cout);
+  }
+  const consoWhKm = nombre((donnees.reglages || {}).conso_wh_km) || 170;
+  const kmEstime = consoWhKm > 0 ? kwh * 1000 / consoWhKm : null;
+
+  /* Distance RÉELLE via le compteur : valeur du compteur à chaque recharge,
+     triée chronologiquement → distance parcourue = dernier compteur − premier. */
+  const avecKm = sessions
+    .filter(s => s.km != null && s.km !== "" && nombre(s.km) > 0)
+    .slice()
+    .sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")));
+  let kmReel = kmEstime, kmSource = "estimé", compteurMin = null, compteurMax = null;
+  if (avecKm.length >= 2) {
+    compteurMin = nombre(avecKm[0].km);
+    compteurMax = nombre(avecKm[avecKm.length - 1].km);
+    const kmReels = compteurMax - compteurMin;
+    if (kmReels > 0) { kmReel = kmReels; kmSource = "réel"; }
+  }
+  return { kwh, cout, parKwh: kwh > 0 ? cout / kwh : null, consoWhKm,
+           kmReel, kmSource, compteurMin, compteurMax };
+}
+
+function afficherPrixCarburants() {
+  const grille = document.getElementById("grille-carburants");
+  const maj = document.getElementById("maj-carburants");
+  const etat = document.getElementById("etat-carburants");
+  const d = prixCarburants;
+  if (!d || !grille) return;
+  if (d.maj) {
+    const date = new Date(d.maj);
+    maj.textContent = "· relevés du " + date.toLocaleDateString("fr-FR") + " à " + date.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+  }
+  etat.hidden = true;
+  grille.innerHTML = Object.entries(CARBURANTS).map(([cle, c]) => {
+    const p = d.national[cle];
+    return `<div class="carburant-carte${cle === (document.getElementById("carburant-choisi") || {}).value ? " active" : ""}">` +
+      `<span class="carburant-icone">${c.icone}</span><strong>${c.nom}</strong>` +
+      `<span class="carburant-prix">${p != null ? nombre(p).toFixed(3).replace(".", ",") + " €/L" : "n/d"}</span></div>`;
+  }).join("");
+  if (d.depassé) toast("Prix non actualisés : l'API officielle est injoignable, données du cache.", true);
+}
+
+let tentativesCarburants = 0;
+async function chargerPrixCarburants(force = false) {
+  if (prixCarburantsEnCours) return;
+  /* pas de jeton = pas connecté : on n'essaie pas, la connexion auto
+     se refera depuis ouvrirApplication() une fois l'app déverrouillée */
+  if (!force && typeof jeton === "function" && !jeton()) return;
+  prixCarburantsEnCours = true;
+  const etat = document.getElementById("etat-carburants");
+  if (etat) { etat.hidden = false; etat.textContent = "Chargement des prix depuis l'API officielle…"; }
+  try {
+    prixCarburants = await api("/api/carburants" + (force ? "?force=1" : ""));
+    tentativesCarburants = 0;
+    afficherPrixCarburants();
+  } catch (e) {
+    if (etat) etat.textContent = "⚠️ " + e.message + " — nouvelle tentative automatique dans 10 s…";
+    tentativesCarburants++;
+    if (tentativesCarburants <= 5) {
+      setTimeout(() => chargerPrixCarburants(false), 10000);
+    } else if (etat) {
+      etat.textContent = "⚠️ " + e.message + " — vérifie ta connexion, puis clique sur 🔄 Rafraîchir.";
+    }
+  } finally {
+    prixCarburantsEnCours = false;
+  }
+  majComparatif();
+}
+
+/* connexion automatique : au démarrage de l'app et à chaque retour en ligne */
+chargerPrixCarburants(false);
+window.addEventListener("online", () => { tentativesCarburants = 0; chargerPrixCarburants(false); });
+
+function rendreThermique() {
+  const elec = coutElectriqueReel();
+  const resume = document.getElementById("resume-electrique");
+  if (resume) {
+    const n = (donnees.sessions || []).length;
+    if (elec.parKwh == null) {
+      resume.innerHTML = "<p class='aide'>Aucune session enregistrée pour le moment : le coût électrique ne peut pas être calculé.</p>";
+    } else {
+      resume.innerHTML =
+        `<p>Tu paies en moyenne <strong>${nombre(elec.parKwh).toFixed(3).replace(".", ",")} € / kWh</strong> ` +
+        `(${nombre(elec.kwh).toFixed(0)} kWh rechargeés pour ${nombre(elec.cout).toFixed(2).replace(".", ",")} € au total, ` +
+        `sur ${n} session${n > 1 ? "s" : ""})<br>` +
+        `<p class='aide'>Ces kWh correspondent à <strong>${Math.round(elec.kmReel).toLocaleString("fr-FR")} km</strong> ` +
+        (elec.kmSource === "réel"
+          ? `parcourus (kilomètres saisis dans tes sessions).`:
+          ` environ, parcourus (estimation — conso ${nombre(elec.consoWhKm)} Wh/km, ` +
+          `renseigne les km dans tes sessions pour un calcul réel).</p>`);
+    }
+  }
+  majComparatif();
+  if (!prixCarburants) chargerPrixCarburants(false);
+}
+
+function majComparatif() {
+  const box = document.getElementById("resultat-comparatif");
+  if (!box) return;
+  if (!prixCarburants) { box.innerHTML = "<p class='aide'>Chargement des prix carburants…</p>"; return; }
+  const conso = nombre(document.getElementById("conso-thermique").value);
+  const cle = document.getElementById("carburant-choisi").value;
+  const elec = coutElectriqueReel();
+
+  /* référence : prix moyen national (France entière) */
+  const prix = prixCarburants.national[cle];
+  const zone = "France entière";
+
+  if (prix == null || elec.parKwh == null || !(conso > 0)) {
+    box.innerHTML = "<p class='aide'>Il manque une donnée : prix du carburant, sessions de recharge ou consommation thermique.</p>";
+    return;
+  }
+  const consoWhKm = elec.consoWhKm;
+  const elecParKm = elec.parKwh * consoWhKm / 1000;
+  const thermParKm = prix * conso / 100;
+  const kmReel = elec.kmReel;
+  const coutThermEq = thermParKm * kmReel;          // ce que le thermique aurait coûté sur la même distance
+  const ecoRealisee = coutThermEq - elec.cout;       // économie réelle (€) sur cette distance
+  const pct = thermParKm > 0 ? Math.round((1 - elecParKm / thermParKm) * 100) : 0;
+  const fmt = v => nombre(v).toFixed(2).replace(".", ",") + " €";
+  const barre = (libelle, val, classe, unite) => {
+    const maxBarre = Math.max(elecParKm, thermParKm, elec.cout, coutThermEq) || 1;
+    return `<div class="bar-compar"><span class="bar-compar-libelle">${libelle}</span>` +
+      `<div class="bar-compar-suite"><i class="${classe}" style="width:${Math.max(2, Math.round(val / maxBarre * 100))}%"></i>` +
+      `<b>${fmt(val)}<small> ${unite}</small></b></div></div>`;
+  };
+
+  box.innerHTML =
+    `<p class="aide">Tes sessions ont rechargeé <strong>${nombre(elec.kwh).toFixed(0)} kWh</strong> ` +
+    `pour <strong>${fmt(elec.cout)}</strong> — soit une distance parcourue de ` +
+    `<strong>${Math.round(kmReel).toLocaleString("fr-FR")} km</strong> ` +
+    (elec.kmSource === "réel"
+      ? `(compteur : ${Math.round(elec.compteurMin).toLocaleString("fr-FR")} → ${Math.round(elec.compteurMax).toLocaleString("fr-FR")} km).`: `(estimation — ${nombre(consoWhKm)} Wh/km).`) +
+    `<h3 class="sous-titre-compar">💶 Dépense réelle vs même distance en thermique</h3>` +
+    barre("⚡ Recharge (réel)", elec.cout, "bar-elec", "réel") +
+    barre(`⛽ Thermique ${CARBURANTS[cle].nom} — ${zone}`, coutThermEq, "bar-therm", "simulé") +
+    `<h3 class="sous-titre-compar">📏 Coût au kilomètre</h3>` +
+    barre("⚡ Électrique (" + nombre(consoWhKm) + " Wh/km)", elecParKm, "bar-elec", "/km") +
+    barre(`⛽ Thermique ${CARBURANTS[cle].nom}`, thermParKm, "bar-therm", "/km") +
+    `<div class="verdict-compar">Sur les <strong>${Math.round(kmReel).toLocaleString("fr-FR")} km</strong> parcourus avec ` +
+    `ton énergie réelle, ton thermique t'aurait coûté <strong>${fmt(coutThermEq)}</strong> au lieu de ` +
+    `<strong>${fmt(elec.cout)}</strong> : ` +
+    (ecoRealisee >= 0
+      ? `tu as économisé <strong>${fmt(ecoRealisee)}</strong> 🎉`
+      : `la thermique t'aurait coûté <strong>${fmt(-ecoRealisee)}</strong> de moins`) +
+    ` (${pct}% ${pct >= 0 ? "d'économie" : "d'écart"} au kilomètre).</div>`;
+}
+
+(function brancherThermique() {
+  /* ancien réglage département : oublié (la référence est la France entière) */
+  localStorage.removeItem("thermique_dep-carburant");
+  for (const id of ["conso-thermique"]) {
+    const defaut = "6.5";
+    reglageThermique(id, defaut);
+    const el = document.getElementById(id);
+    if (!el) continue;
+    el.addEventListener("input", () => { memoriserReglageThermique(id); majComparatif(); });
+    el.addEventListener("change", () => { memoriserReglageThermique(id); majComparatif(); });
+  }
+  const carb = document.getElementById("carburant-choisi");
+  if (carb) {
+    const saved = localStorage.getItem("thermique_carburant-choisi");
+    if (saved) carb.value = saved;
+    carb.addEventListener("change", () => {
+      memoriserReglageThermique("carburant-choisi");
+      afficherPrixCarburants();
+      majComparatif();
+    });
+  }
+  const btn = document.getElementById("btn-rafraichir-carburants");
+  if (btn) btn.addEventListener("click", () => chargerPrixCarburants(true));
+})();
+
 afficherVue(vueDemandee());
 
 
@@ -985,6 +1189,10 @@ function ouvrirApplication(compte) {
   if (ecran) ecran.hidden = true;
   afficherCompte(compte);
   charger();
+  /* connexion automatique des prix carburants dès que l'app est ouverte,
+     sans avoir besoin d'ouvrir l'onglet ni de cliquer sur quoi que ce soit */
+  tentativesCarburants = 0;
+  if (!prixCarburants && !prixCarburantsEnCours) chargerPrixCarburants(false);
 }
 
 /* ---- démarrage : le jeton enregistré est-il encore bon ? ---- */
@@ -1275,7 +1483,7 @@ function rendreGrapheDepensesMois(sessionsAnnee, annee, devise) {
   $("#dep-vide-mois").style.display = total > 0 ? "none" : "block";
   if (total <= 0) return;
 
-  const padBas = 34, padHaut = 20;
+  const padBas = 48, padHaut = 20;
   const maxValeur = Math.max(...parMois);
   const n = 12;
   const zoneGauche = 8, zoneLargeur = largeur - 16;
@@ -1303,8 +1511,13 @@ function rendreGrapheDepensesMois(sessionsAnnee, annee, devise) {
       ctx.fillStyle = "#1e293b";
       ctx.beginPath(); ctx.roundRect(x - epaisseur / 2, hauteur - padBas - 2, epaisseur, 2, 1); ctx.fill();
     }
-    ctx.fillStyle = "#94a3b8"; ctx.textAlign = "center";
-    ctx.fillText(MOIS_FR[i], x, hauteur - padBas + 16);
+    ctx.fillStyle = "#94a3b8";
+    ctx.save();
+    ctx.translate(x + 4, hauteur - padBas + 14);
+    ctx.rotate(-Math.PI / 4);
+    ctx.textAlign = "right";
+    ctx.fillText(MOIS_FR[i], 0, 0);
+    ctx.restore();
   });
 }
 
@@ -1327,7 +1540,7 @@ function rendreGrapheDepensesCumul(sessionsAnnee, annee, devise) {
   const maxValeur = valeurs[11];
   const decimales = maxValeur >= 100 ? 0 : maxValeur >= 10 ? 1 : 2;
 
-  const padBas = 34, padHaut = 24;
+  const padBas = 48, padHaut = 24;
   const n = 12;
   const zoneGauche = 10, zoneLargeur = largeur - 20;
   const pasX = zoneLargeur / (n - 1);
@@ -1386,10 +1599,17 @@ function rendreGrapheDepensesCumul(sessionsAnnee, annee, devise) {
     }
   });
 
-  /* un libellé sur deux si la carte est étroite */
-  ctx.fillStyle = "#94a3b8"; ctx.textAlign = "center";
-  const unSurDeux = largeur < 560 ? 2 : 1;
-  for (let i = 0; i < n; i += unSurDeux) ctx.fillText(MOIS_FR[i], xDe(i), base + 16);
+  /* étiquettes des mois inclinées à -45° : alignées sur chaque colonne */
+  ctx.fillStyle = "#94a3b8";
+  for (let i = 0; i < n; i++) {
+    const x = Math.min(Math.max(xDe(i), zoneGauche + 6), largeur - 16);
+    ctx.save();
+    ctx.translate(x + 4, base + 14);
+    ctx.rotate(-Math.PI / 4);
+    ctx.textAlign = "right";
+    ctx.fillText(MOIS_FR[i], 0, 0);
+    ctx.restore();
+  }
 }
 
 /* Barres horizontales réutilisables (répartition, top stations). */

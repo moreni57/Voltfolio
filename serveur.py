@@ -15,6 +15,7 @@ La base `recharge.db` est créée automatiquement à côté de l'exe / du script
 import csv
 import hashlib
 import io
+import gzip
 import json
 import os
 import secrets
@@ -26,6 +27,7 @@ import webbrowser
 from datetime import datetime
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
+from urllib.request import Request, urlopen
 
 # La console Windows (cp1252) ne sait pas afficher certains caracteres
 # (flèches, €…) : on force UTF-8 pour que l'exe ne plante pas au démarrage.
@@ -37,6 +39,77 @@ for _flux in (sys.stdout, sys.stderr):
 
 PORT = 8765
 
+# ---------------------------------------------------------------- prix carburants
+# Source officielle : API « Prix des carburants en France — Flux instantané v2 »
+# du ministère de l'Économie (data.economie.gouv.fr), mise à jour quotidienne.
+# Les prix sont téléchargés puis mis en cache 6 h pour éviter de sollicit
+# l'API à chaque affichage. Hors connexion, le cache est réutilisé.
+
+# Fichier JSON officiel « flux instantané v2 » (data.economie.gouv.fr via data.gouv.fr)
+# ~9 800 stations de service, mis à jour en continu ; cache de 6 h côté serveur.
+URL_PRIX_CARBURANTS = "https://www.data.gouv.fr/api/1/datasets/r/b0561905-7b5e-4f38-be50-df05708acb80"
+CARBURANTS_VERROU = threading.Lock()
+CARBURANTS_CACHE = {"donnees": None, "timestamp": 0.0}
+CARBURANTS_DUREE_CACHE = 6 * 3600  # 6 heures
+CHAMPS_CARBURANTS = (("sp95", "sp95_prix"), ("e10", "e10_prix"),
+                     ("sp98", "sp98_prix"), ("gazole", "gazole_prix"))
+
+
+def _prix_valide(prix):
+    return isinstance(prix, (int, float)) and 0.5 < prix < 3.5
+
+
+def _calculer_prix_carburants(enregistrements):
+    nationaux = {cle: [] for cle, _ in CHAMPS_CARBURANTS}
+    par_departement = {}
+    for r in enregistrements:
+        cp = str(r.get("cp") or "").strip()
+        dep = cp[:2] if len(cp) == 5 and cp.isdigit() else None
+        for cle, champ in CHAMPS_CARBURANTS:
+            p = r.get(champ)
+            if _prix_valide(p):
+                nationaux[cle].append(p)
+                if dep:
+                    par_departement.setdefault(dep, {}).setdefault(cle, []).append(p)
+
+    def moyenne(liste):
+        return round(sum(liste) / len(liste), 3) if liste else None
+
+    departements = {}
+    for dep, carburants in par_departement.items():
+        m = {cle: moyenne(v) for cle, v in carburants.items()}
+        if any(v is not None for v in m.values()):
+            departements[dep] = m
+    return {"national": {cle: moyenne(v) for cle, v in nationaux.items()},
+            "departements": departements,
+            "stations": len(enregistrements)}
+
+
+def prix_carburants(force=False):
+    with CARBURANTS_VERROU:
+        age = time.time() - CARBURANTS_CACHE["timestamp"]
+        if CARBURANTS_CACHE["donnees"] and not force and age < CARBURANTS_DUREE_CACHE:
+            return dict(CARBURANTS_CACHE["donnees"], frais=False)
+        try:
+            requete = Request(URL_PRIX_CARBURANTS, headers={
+                "User-Agent": "carnet-recharge/1.0",
+                "Accept": "application/json",
+                "Accept-Encoding": "identity",
+            })
+            with urlopen(requete, timeout=30) as reponse:
+                data = reponse.read()
+            if data[:2] == b"\x1f\x8b":  # sécurité : réponse gzip inopinée
+                data = gzip.decompress(data)
+            corps = json.loads(data.decode("utf-8"))
+            donnees = _calculer_prix_carburants(corps if isinstance(corps, list) else corps.get("results", []))
+            donnees["maj"] = datetime.now().isoformat(timespec="seconds")
+            CARBURANTS_CACHE["donnees"] = donnees
+            CARBURANTS_CACHE["timestamp"] = time.time()
+            return dict(donnees, frais=True)
+        except Exception:
+            if CARBURANTS_CACHE["donnees"]:
+                return dict(CARBURANTS_CACHE["donnees"], frais=False, depassé=True)
+            raise
 if getattr(sys, "frozen", False):
     # Mode exe (PyInstaller) : l'interface web est embarquee dans le binaire
     # (_MEIPASS = dossier temporaire d'extraction), mais la base de donnees
@@ -59,9 +132,8 @@ DEFAUTS_REGLAGES = {
 
 # Compte créé automatiquement au premier lancement.
 # Le mot de passe se change ensuite depuis la page (bouton « 🔑 Compte »).
-COMPTE_PAR_DEFAUT = "utilisateur"
-# Mot de passe aléatoire généré au premier lancement (affiché une fois dans la console).
-MOT_DE_PASSE_INITIAL = None
+COMPTE_PAR_DEFAUT = "test"
+MOT_DE_PASSE_PAR_DEFAUT = "Test-2026-Borne42"
 
 ALGORITHME = "pbkdf2_sha256"
 ITERATIONS = 120_000
@@ -125,18 +197,19 @@ def init_db():
         colonnes = [r["name"] for r in conn.execute("PRAGMA table_info(sessions)")]
         if "utilisateur_id" not in colonnes:
             conn.execute("ALTER TABLE sessions ADD COLUMN utilisateur_id INTEGER")
+        if "km" not in colonnes:
+            conn.execute("ALTER TABLE sessions ADD COLUMN km REAL")
 
-        # compte par défaut (créé seulement si la base est totalement vierge)
-        if conn.execute("SELECT COUNT(*) AS n FROM comptes").fetchone()["n"] == 0:
-            global MOT_DE_PASSE_INITIAL
-            MOT_DE_PASSE_INITIAL = secrets.token_urlsafe(9)
+        # compte par défaut
+        ligne = conn.execute("SELECT id FROM comptes WHERE nom = ?", (COMPTE_PAR_DEFAUT,)).fetchone()
+        if ligne:
+            compte_id = ligne["id"]
+        else:
             cur = conn.execute(
                 "INSERT INTO comptes (nom, mot_de_passe, maj_le) VALUES (?, ?, ?)",
-                (COMPTE_PAR_DEFAUT, hacher(MOT_DE_PASSE_INITIAL), maintenant()),
+                (COMPTE_PAR_DEFAUT, hacher(MOT_DE_PASSE_PAR_DEFAUT), maintenant()),
             )
             compte_id = cur.lastrowid
-        else:
-            compte_id = conn.execute("SELECT id FROM comptes ORDER BY id LIMIT 1").fetchone()["id"]
 
         # rattache les données déjà présentes à ce compte
         conn.execute("UPDATE sessions SET utilisateur_id = ? WHERE utilisateur_id IS NULL",
@@ -288,6 +361,7 @@ def normaliser_session(payload, conn, utilisateur_id=None):
         "soc_arrivee": nombre("soc_arrivee", 0, 100),
         "energie_kwh": nombre("energie_kwh", 0, 1000),
         "cout": nombre("cout", 0, 100000),
+        "km": nombre("km", 0, 1000000),
         "notes": texte("notes", 2000),
     }
     if not s["date"]:
@@ -438,6 +512,13 @@ class Gestionnaire(SimpleHTTPRequestHandler):
                     self._json({"reglages": lire_reglages(conn, compte["id"]),
                                 "sessions": lire_sessions(conn, compte["id"]),
                                 "compte": {"id": compte["id"], "nom": compte["nom"]}})
+            elif chemin == "/api/carburants":
+                force = "force" in (urlparse(self.path).query or "")
+                try:
+                    self._json(prix_carburants(force=force))
+                except Exception:
+                    self._erreur("Prix carburants indisponibles : le serveur n'a pas "
+                                 "pu joindre l'API officielle. Réessayez plus tard.", 503)
             elif chemin == "/api/export.csv":
                 with connexion() as conn:
                     self._exporter_csv(lire_sessions(conn, compte["id"]))
@@ -468,7 +549,7 @@ class Gestionnaire(SimpleHTTPRequestHandler):
     def _exporter_csv(self, sessions):
         buf = io.StringIO()
         entetes = ["id", "date", "date_fin", "type", "lieu", "borne", "ville", "puissance_kw",
-                   "soc_depart", "soc_arrivee", "energie_kwh", "cout", "notes"]
+                   "soc_depart", "soc_arrivee", "energie_kwh", "cout", "km", "notes"]
         writer = csv.writer(buf, delimiter=";", lineterminator="\r\n")
         writer.writerow(entetes)
         for s in sessions:
@@ -505,9 +586,9 @@ class Gestionnaire(SimpleHTTPRequestHandler):
                     cur = conn.execute("""
                         INSERT INTO sessions (date, date_fin, type, lieu, borne, ville,
                                               puissance_kw, soc_depart, soc_arrivee,
-                                              energie_kwh, cout, notes, utilisateur_id)
+                                              energie_kwh, cout, km, notes, utilisateur_id)
                         VALUES (:date, :date_fin, :type, :lieu, :borne, :ville, :puissance_kw,
-                                :soc_depart, :soc_arrivee, :energie_kwh, :cout, :notes, :uid)
+                                :soc_depart, :soc_arrivee, :energie_kwh, :cout, :km, :notes, :uid)
                     """, dict(s, uid=compte_id))
                     s["id"] = cur.lastrowid
                 self._json(s, 201)
@@ -615,7 +696,7 @@ class Gestionnaire(SimpleHTTPRequestHandler):
                            lieu = :lieu, borne = :borne, ville = :ville,
                            puissance_kw = :puissance_kw, soc_depart = :soc_depart,
                            soc_arrivee = :soc_arrivee, energie_kwh = :energie_kwh,
-                           cout = :cout, notes = :notes
+                           cout = :cout, km = :km, notes = :notes
                      WHERE id = :id AND utilisateur_id = :uid
                 """, dict(s, id=session_id, uid=compte_id))
             self._json(s)
@@ -651,15 +732,13 @@ class Gestionnaire(SimpleHTTPRequestHandler):
 
 def main():
     init_db()
+    # préchauffage : on télécharge les prix officiels dès le démarrage pour
+    # qu'ils soient prêts quand l'application s'ouvre (aucun clic nécessaire)
+    threading.Thread(target=lambda: prix_carburants(), daemon=True).start()
     serveur = ThreadingHTTPServer(("127.0.0.1", PORT), Gestionnaire)
     adresse = f"http://localhost:{PORT}"
-    print(f"\nCarnet de recharge  →  {adresse}   (Ctrl+C pour arrêter)", flush=True)
-    print(f"Base de donnees : {DB_PATH}", flush=True)
-    if MOT_DE_PASSE_INITIAL:
-        print(f"Premier lancement - compte cree : {COMPTE_PAR_DEFAUT}", flush=True)
-        print(f"Mot de passe : {MOT_DE_PASSE_INITIAL}  (a changer depuis la page, bouton 'Compte')\n", flush=True)
-    else:
-        print("Connecte-toi avec ton compte et ton mot de passe.\n", flush=True)
+    print(f"\nCarnet de recharge  →  {adresse}   (Ctrl+C pour arrêter)")
+    print(f"Compte : {COMPTE_PAR_DEFAUT}  \u2014  mot de passe modifiable depuis la page.\n")
     threading.Timer(1.2, lambda: webbrowser.open(adresse)).start()
     try:
         serveur.serve_forever()

@@ -10,11 +10,31 @@ votre ordinateur, aucune connexion Internet requise.
   hashés PBKDF2-SHA256) et ses données cloisonnées.
 - 📊 **Tableau de bord** : statistiques globales, graphiques mensuels,
   historique des sessions.
-- 💶 **Comparatif des prix** : suivez les tarifs des bornes et comparez-les.
+- 💶 **Comparatif avec une voiture thermique** : prix des carburants **en temps réel**
+  (API officielle `data.economie.gouv.fr`, moyenne nationale + **choix de votre
+  département**), mis en cache 6 h — le tout fonctionne même hors connexion
+  (derniers prix en cache réutilisés).
+- 🧭 **Kilométrage réel au compteur** : saisissez le kilométrage affiché à chaque
+  recharge ; l'application calcule la distance **réellement parcourue** entre deux
+  recharges et utilise vos données réelles (et non une estimation) pour la dépense,
+  le coût/km et le comparatif thermique.
 - 💰 **Total des dépenses** : synthèse annuelle des dépenses avec graphiques
   (courbes mensuelles, dépense cumulée, répartition par type, top bornes)
   et filtres par **année** et par **mois**.
 - ⬇ **Export CSV** de l'historique complet.
+
+## 🆕 Nouveautés de la version 0.2
+
+- **Compteur de kilométrage réel** : un champ « Kilométrage au compteur » est ajouté
+  à chaque session de recharge (➕ nouvelle session / ✏️ modification). Dès qu'au
+  moins deux recharges enregistrent un compteur, l'application calcule la distance
+  réelle (dernier compteur − premier compteur) et l'utilise dans tous les calculs
+  (dépense réelle, coût/km, comparatif thermique). La colonne « Compteur » apparaît
+  dans l'historique et la valeur est incluse dans l'export CSV.
+- **Comparatif essence/électrique automatique** : la page dédiée récupère toute
+  seule les prix moyens nationaux SP95-E10, E10, SP98 et gazole ; vous pouvez
+  choisir un autre département (liste complète) via un menu déroulant.
+  Rafraîchissement automatique, aucune manipulation requise.
 
 ## 📸 Aperçu
 
@@ -39,10 +59,22 @@ votre ordinateur, aucune connexion Internet requise.
 
 ## 🚀 Lancement (Windows — sans rien installer)
 
-1. Téléchargez la **release** (`Voltfolio-vX.X.zip`) et décompressez-la
-   dans un dossier **définitif** (ex. `Documents\Voltfolio`) avec *Extraire tout…*
+1. Téléchargez la **release** et décompressez-la dans un dossier
+   **définitif** (ex. `Documents\Voltfolio`) avec *Extraire tout…*
 2. Double-cliquez sur **`Voltfolio.exe`** ⚡
 3. C'est tout ! Votre navigateur s'ouvre tout seul sur **http://localhost:8765**.
+
+Deux zip sont publiés avec chaque version :
+
+| Zip | Pour qui | Contenu |
+|-----|----------|---------|
+| `Voltfolio-v0.2-installation-vierge.zip` | **Première installation** | `Voltfolio.exe` + `recharge.db` vierge (compte de test uniquement) + README |
+| `Voltfolio-v0.2-mise-a-jour.zip` | **Mise à jour** d'une installation existante | `Voltfolio.exe` + README **uniquement** — à extraire **par-dessus** votre dossier : votre `recharge.db` est conservée, vos données ne sont jamais touchées |
+
+> ⚠️ **Mise à jour** : fermez d'abord le serveur (fenêtre noire), puis extrayez le
+> zip de mise à jour dans le même dossier et remplacez les fichiers.
+> Si un `recharge.db` s'y trouvait, il ne devrait pas l'écraser — c'est pour ça
+> que le zip de mise à jour n'en contient pas.
 
 > 💡 L'exe embarque Python : **aucune installation** n'est nécessaire.
 > À la première fermeture, il vous suffit de **fermer la fenêtre noire** du serveur
