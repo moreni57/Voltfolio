@@ -89,14 +89,12 @@ function rendreKpis(sessions) {
   $("#kpi-moyen").textContent = k.kwh > 0 ? fmt(k.moyenne, 2) + " " + devise + "/kWh" : "–";
   $("#kpi-sessions").textContent = k.sessions;
 
-  // Distance approximée financée par les kWh chargés
-  if (conso > 0) {
-    const km = (k.kwh * 1000) / conso;
-    $("#kpi-distance").textContent = "≈ " + fmt(km, 0) + " km";
-    $("#kpi-distance").title = "Avec " + fmt(k.kwh, 1) + " kWh et une conso de " + conso + " Wh/km";
-  } else {
-    $("#kpi-distance").textContent = "–";
-  }
+  // Distance RÉELLE = compteur de la dernière recharge renseignée (sinon 0)
+  const dist = distanceReelle();
+  $("#kpi-distance").textContent = fmt(dist.km, 0) + " km";
+  $("#kpi-distance").title = dist.trouve
+    ? "Valeur du compteur relevée à la dernière recharge" + (dist.date ? " (" + dist.date + ")" : "")
+    : "Aucun compteur saisi : renseigne le kilométrage dans tes sessions de recharge";
 
   $("#kpi-devise").textContent = devise;
   $("#modele-voiture").textContent = reglages.modele || "Ma voiture électrique";
@@ -961,6 +959,19 @@ function memoriserReglageThermique(id) {
   if (el) localStorage.setItem("thermique_" + id, el.value);
 }
 
+/* Distance RÉELLE = valeur du compteur relevée à la DERNIÈRE recharge renseignée.
+   Si la dernière recharge n'a pas de valeur, on cherche la dernière qui en a une ;
+   s'il n'y a aucune entrée → 0. Jamais d'estimation. */
+function distanceReelle() {
+  const avecKm = ((donnees && donnees.sessions) || [])
+    .filter(s => s.km != null && s.km !== "" && nombre(s.km) > 0)
+    .slice()
+    .sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")));
+  if (!avecKm.length) return { km: 0, date: null, trouve: false };
+  const derniere = avecKm[avecKm.length - 1];
+  return { km: nombre(derniere.km), date: derniere.date || null, trouve: true };
+}
+
 function coutElectriqueReel() {
   const sessions = (donnees && donnees.sessions) || [];
   let kwh = 0, cout = 0;
@@ -969,23 +980,12 @@ function coutElectriqueReel() {
     cout += nombre(s.cout);
   }
   const consoWhKm = nombre((donnees.reglages || {}).conso_wh_km) || 170;
-  const kmEstime = consoWhKm > 0 ? kwh * 1000 / consoWhKm : null;
-
-  /* Distance RÉELLE via le compteur : valeur du compteur à chaque recharge,
-     triée chronologiquement → distance parcourue = dernier compteur − premier. */
-  const avecKm = sessions
-    .filter(s => s.km != null && s.km !== "" && nombre(s.km) > 0)
-    .slice()
-    .sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")));
-  let kmReel = kmEstime, kmSource = "estimé", compteurMin = null, compteurMax = null;
-  if (avecKm.length >= 2) {
-    compteurMin = nombre(avecKm[0].km);
-    compteurMax = nombre(avecKm[avecKm.length - 1].km);
-    const kmReels = compteurMax - compteurMin;
-    if (kmReels > 0) { kmReel = kmReels; kmSource = "réel"; }
-  }
+  /* Distance = compteur de la dernière recharge renseignée (repli sur la dernière
+     saisie disponible ; 0 si aucune entrée). Plus aucune estimation. */
+  const dist = distanceReelle();
   return { kwh, cout, parKwh: kwh > 0 ? cout / kwh : null, consoWhKm,
-           kmReel, kmSource, compteurMin, compteurMax };
+           kmReel: dist.km, kmSource: dist.trouve ? "réel" : "aucun",
+           compteurDate: dist.date };
 }
 
 function afficherPrixCarburants() {
@@ -1051,11 +1051,10 @@ function rendreThermique() {
         `<p>Tu paies en moyenne <strong>${nombre(elec.parKwh).toFixed(3).replace(".", ",")} € / kWh</strong> ` +
         `(${nombre(elec.kwh).toFixed(0)} kWh rechargeés pour ${nombre(elec.cout).toFixed(2).replace(".", ",")} € au total, ` +
         `sur ${n} session${n > 1 ? "s" : ""})<br>` +
-        `<p class='aide'>Ces kWh correspondent à <strong>${Math.round(elec.kmReel).toLocaleString("fr-FR")} km</strong> ` +
+        `<p class='aide'>Distance réelle : <strong>${Math.round(elec.kmReel).toLocaleString("fr-FR")} km</strong> ` +
         (elec.kmSource === "réel"
-          ? `parcourus (kilomètres saisis dans tes sessions).`:
-          ` environ, parcourus (estimation — conso ${nombre(elec.consoWhKm)} Wh/km, ` +
-          `renseigne les km dans tes sessions pour un calcul réel).</p>`);
+          ? `(compteur relevé à la dernière recharge${elec.compteurDate ? " le " + elec.compteurDate : ""}).</p>`
+          : `— aucun compteur saisi (0 km) : renseigne le kilométrage dans tes sessions de recharge.</p>`);
     }
   }
   majComparatif();
@@ -1098,20 +1097,24 @@ function majComparatif() {
     `pour <strong>${fmt(elec.cout)}</strong> — soit une distance parcourue de ` +
     `<strong>${Math.round(kmReel).toLocaleString("fr-FR")} km</strong> ` +
     (elec.kmSource === "réel"
-      ? `(compteur : ${Math.round(elec.compteurMin).toLocaleString("fr-FR")} → ${Math.round(elec.compteurMax).toLocaleString("fr-FR")} km).`: `(estimation — ${nombre(consoWhKm)} Wh/km).`) +
+      ? `(compteur relevé à la dernière recharge : ${Math.round(kmReel).toLocaleString("fr-FR")} km${elec.compteurDate ? ", le " + elec.compteurDate : ""}).`
+      : `— aucun compteur saisi (0 km) : renseigne le kilométrage dans tes sessions de recharge.`) +
     `<h3 class="sous-titre-compar">💶 Dépense réelle vs même distance en thermique</h3>` +
     barre("⚡ Recharge (réel)", elec.cout, "bar-elec", "réel") +
     barre(`⛽ Thermique ${CARBURANTS[cle].nom} — ${zone}`, coutThermEq, "bar-therm", "simulé") +
     `<h3 class="sous-titre-compar">📏 Coût au kilomètre</h3>` +
     barre("⚡ Électrique (" + nombre(consoWhKm) + " Wh/km)", elecParKm, "bar-elec", "/km") +
     barre(`⛽ Thermique ${CARBURANTS[cle].nom}`, thermParKm, "bar-therm", "/km") +
-    `<div class="verdict-compar">Sur les <strong>${Math.round(kmReel).toLocaleString("fr-FR")} km</strong> parcourus avec ` +
-    `ton énergie réelle, ton thermique t'aurait coûté <strong>${fmt(coutThermEq)}</strong> au lieu de ` +
-    `<strong>${fmt(elec.cout)}</strong> : ` +
-    (ecoRealisee >= 0
-      ? `tu as économisé <strong>${fmt(ecoRealisee)}</strong> 🎉`
-      : `la thermique t'aurait coûté <strong>${fmt(-ecoRealisee)}</strong> de moins`) +
-    ` (${pct}% ${pct >= 0 ? "d'économie" : "d'écart"} au kilomètre).</div>`;
+    (kmReel > 0
+      ? `<div class="verdict-compar">Sur les <strong>${Math.round(kmReel).toLocaleString("fr-FR")} km</strong> parcourus avec ` +
+        `ton énergie réelle, ton thermique t'aurait coûté <strong>${fmt(coutThermEq)}</strong> au lieu de ` +
+        `<strong>${fmt(elec.cout)}</strong> : ` +
+        (ecoRealisee >= 0
+          ? `tu as économisé <strong>${fmt(ecoRealisee)}</strong> 🎉`
+          : `la thermique t'aurait coûté <strong>${fmt(-ecoRealisee)}</strong> de moins`) +
+        ` (${pct}% ${pct >= 0 ? "d'économie" : "d'écart"} au kilomètre).</div>`
+      : `<div class="verdict-compar">⚠️ Aucun compteur renseigné : la distance réelle vaut <strong>0 km</strong>. ` +
+        `Renseigne le kilométrage dans tes sessions de recharge pour activer la comparaison complète.</div>`);
 }
 
 (function brancherThermique() {

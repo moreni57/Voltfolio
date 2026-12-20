@@ -23,13 +23,12 @@ votre ordinateur, aucune connexion Internet requise.
   et filtres par **année** et par **mois**.
 - ⬇ **Export CSV** de l'historique complet.
 
-## 🆕 Nouveautés de la version 0.2
+## 🆕 Nouveautés de la version 0.1
 
 - **Compteur de kilométrage réel** : un champ « Kilométrage au compteur » est ajouté
-  à chaque session de recharge (➕ nouvelle session / ✏️ modification). Dès qu'au
-  moins deux recharges enregistrent un compteur, l'application calcule la distance
-  réelle (dernier compteur − premier compteur) et l'utilise dans tous les calculs
-  (dépense réelle, coût/km, comparatif thermique). La colonne « Compteur » apparaît
+  à chaque session de recharge (➕ nouvelle session / ✏️ modification). La distance réelle est la valeur du compteur
+  relevée à la dernière recharge renseignée (plus aucune estimation) ; elle est
+  utilisée dans tous les calculs (dépense réelle, coût/km, comparatif thermique). La colonne « Compteur » apparaît
   dans l'historique et la valeur est incluse dans l'export CSV.
 - **Comparatif essence/électrique automatique** : la page dédiée récupère toute
   seule les prix moyens nationaux SP95-E10, E10, SP98 et gazole ; vous pouvez
@@ -68,8 +67,8 @@ Deux zip sont publiés avec chaque version :
 
 | Zip | Pour qui | Contenu |
 |-----|----------|---------|
-| `Voltfolio-v0.2-installation-vierge.zip` | **Première installation** | `Voltfolio.exe` + `recharge.db` vierge (compte de test uniquement) + README |
-| `Voltfolio-v0.2-mise-a-jour.zip` | **Mise à jour** d'une installation existante | `Voltfolio.exe` + README **uniquement** — à extraire **par-dessus** votre dossier : votre `recharge.db` est conservée, vos données ne sont jamais touchées |
+| `Voltfolio-v0.1-installation-vierge.zip` | **Première installation** | `Voltfolio.exe` + `recharge.db` vierge (compte de test uniquement) + README |
+| `Voltfolio-v0.1-mise-a-jour.zip` | **Mise à jour** d'une installation existante | `Voltfolio.exe` + README **uniquement** — à extraire **par-dessus** votre dossier : votre `recharge.db` est conservée, vos données ne sont jamais touchées |
 
 > ⚠️ **Mise à jour** : fermez d'abord le serveur (fenêtre noire), puis extrayez le
 > zip de mise à jour dans le même dossier et remplacez les fichiers.
